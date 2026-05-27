@@ -1,11 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 
 export default function Navbar({
   isQuoteOpen: propQuoteOpen,
   setIsQuoteOpen: propSetQuoteOpen,
   isCartOpen: propCartOpen,
-  setIsCartOpen: propSetCartOpen
+  setIsCartOpen: propSetCartOpen,
+  theme = 'light'
 }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const [isScrolled, setIsScrolled] = useState(false);
   const [activeItem, setActiveItem] = useState('Home');
   const [hoveredIndex, setHoveredIndex] = useState(null);
@@ -27,13 +32,13 @@ export default function Navbar({
   ]);
 
   const navItems = [
-    { name: 'Home', href: '#home' },
-    { name: 'About Us', href: '#about' },
-    { name: 'Products', href: '#products' },
-    { name: 'Sustainability', href: '#sustainability' },
-    { name: 'Certifications', href: '#certifications' },
-    { name: 'Manufacturing', href: '#manufacturing' },
-    { name: 'Contact', href: '#contact' }
+    { name: 'Home', href: '/#home' },
+    { name: 'About Us', href: '/aboutusdetail' },
+    { name: 'Products', href: '/#products' },
+    { name: 'Sustainability', href: '/#sustainability' },
+    { name: 'Certifications', href: '/#certifications' },
+    { name: 'Manufacturing', href: '/#manufacturing' },
+    { name: 'Contact', href: '/#contact' }
   ];
 
   // RFQ Form State
@@ -60,6 +65,12 @@ export default function Navbar({
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  useEffect(() => {
+    const handleOpenQuote = () => setIsQuoteOpen(true);
+    window.addEventListener('openQuoteDrawer', handleOpenQuote);
+    return () => window.removeEventListener('openQuoteDrawer', handleOpenQuote);
+  }, [setIsQuoteOpen]);
+
   // Update active/hover sliding pill style
   useEffect(() => {
     const currentIndex = hoveredIndex !== null
@@ -77,6 +88,167 @@ export default function Navbar({
       setPillStyle(prev => ({ ...prev, opacity: 0 }));
     }
   }, [hoveredIndex, activeItem]);
+
+  // Custom Navigation and Smooth Scroll Handlers
+  const handleNavLinkClick = (e, item) => {
+    if (item.href === '/aboutusdetail') {
+      e.preventDefault();
+      setActiveItem(item.name);
+      setIsMobileMenuOpen(false);
+      navigate('/aboutusdetail');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (item.href.startsWith('/#')) {
+      e.preventDefault();
+      const targetId = item.href.substring(2);
+      setActiveItem(item.name);
+      setIsMobileMenuOpen(false);
+
+      if (location.pathname === '/') {
+        const element = document.getElementById(targetId);
+        if (element) {
+          const offset = 80;
+          const bodyRect = document.body.getBoundingClientRect().top;
+          const elementRect = element.getBoundingClientRect().top;
+          const elementPosition = elementRect - bodyRect;
+          const offsetPosition = elementPosition - offset;
+
+          window.scrollTo({
+            top: offsetPosition,
+            behavior: 'smooth'
+          });
+        }
+        window.history.pushState(null, '', `/#${targetId}`);
+      } else {
+        navigate('/', { state: { scrollToId: targetId } });
+      }
+    }
+  };
+
+  const handleLogoClick = (e) => {
+    e.preventDefault();
+    setActiveItem('Home');
+    setIsMobileMenuOpen(false);
+    if (location.pathname === '/') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.history.pushState(null, '', '/');
+    } else {
+      navigate('/');
+    }
+  };
+
+  // Set initial active state based on route
+  useEffect(() => {
+    if (location.pathname === '/aboutusdetail') {
+      setActiveItem('About Us');
+    } else if (location.pathname === '/') {
+      const hash = window.location.hash;
+      if (hash) {
+        const matchingItem = navItems.find(item => item.href.endsWith(hash));
+        if (matchingItem) {
+          setActiveItem(matchingItem.name);
+          return;
+        }
+      }
+      setActiveItem('Home');
+    }
+  }, [location.pathname, location.hash]);
+
+  // Scroll to pending target on pathname transition
+  useEffect(() => {
+    if (location.pathname === '/' && location.state?.scrollToId) {
+      const targetId = location.state.scrollToId;
+      navigate(location.pathname, { replace: true, state: {} });
+      
+      const attemptScroll = () => {
+        const element = document.getElementById(targetId);
+        if (element) {
+          const offset = 80;
+          const bodyRect = document.body.getBoundingClientRect().top;
+          const elementRect = element.getBoundingClientRect().top;
+          const elementPosition = elementRect - bodyRect;
+          const offsetPosition = elementPosition - offset;
+
+          setTimeout(() => {
+            window.scrollTo({
+              top: offsetPosition,
+              behavior: 'smooth'
+            });
+          }, 100);
+        } else {
+          requestAnimationFrame(attemptScroll);
+        }
+      };
+      setTimeout(attemptScroll, 100);
+    }
+  }, [location.pathname, location.state, navigate]);
+
+  // Handle direct hash URL entry
+  useEffect(() => {
+    if (location.pathname === '/' && window.location.hash) {
+      const targetId = window.location.hash.substring(1);
+      const attemptScroll = () => {
+        const element = document.getElementById(targetId);
+        if (element) {
+          const offset = 80;
+          const bodyRect = document.body.getBoundingClientRect().top;
+          const elementRect = element.getBoundingClientRect().top;
+          const elementPosition = elementRect - bodyRect;
+          const offsetPosition = elementPosition - offset;
+
+          setTimeout(() => {
+            window.scrollTo({
+              top: offsetPosition,
+              behavior: 'smooth'
+            });
+          }, 100);
+        } else {
+          requestAnimationFrame(attemptScroll);
+        }
+      };
+      setTimeout(attemptScroll, 150);
+    }
+  }, [location.pathname]);
+
+  // Scroll Spy Observer for Home page sections
+  useEffect(() => {
+    if (location.pathname !== '/') return;
+
+    const sectionsToObserve = ['home', 'products', 'sustainability', 'certifications', 'manufacturing', 'contact'];
+    const observedElements = [];
+
+    const observerOptions = {
+      root: null,
+      rootMargin: '-30% 0px -60% 0px',
+      threshold: 0
+    };
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          const id = entry.target.id;
+          const matchingItem = navItems.find(item => item.href.endsWith(`#${id}`));
+          if (matchingItem) {
+            setActiveItem(matchingItem.name);
+          }
+        }
+      });
+    }, observerOptions);
+
+    sectionsToObserve.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        observer.observe(el);
+        observedElements.push(el);
+      }
+    });
+
+    return () => {
+      observedElements.forEach((el) => observer.unobserve(el));
+    };
+  }, [location.pathname]);
 
   const handleRfqSubmit = (e) => {
     e.preventDefault();
@@ -115,18 +287,22 @@ export default function Navbar({
       >
         <div
           className={`w-full max-w-7xl rounded-full border nav-transition shadow-premium animate-fade-in-down ${
-            isScrolled
-              ? 'px-5 py-1.5 backdrop-blur-2xl shadow-[0_10px_30px_rgba(46,125,50,0.04)] border-beige/35 bg-white/80 scale-[0.995]'
-              : 'px-6 py-2 backdrop-blur-3xl border-white/10 bg-white/[0.12] shadow-[0_6px_24px_rgba(0,0,0,0.08)]'
+            theme === 'dark'
+              ? isScrolled
+                ? 'px-5 py-1.5 backdrop-blur-2xl shadow-[0_10px_40px_rgba(46,125,50,0.15)] border-white/10 bg-[#020402]/85 scale-[0.995]'
+                : 'px-6 py-2 backdrop-blur-3xl border-white/5 bg-white/[0.04] shadow-[0_6px_24px_rgba(0,0,0,0.3)]'
+              : isScrolled
+                ? 'px-5 py-1.5 backdrop-blur-2xl shadow-[0_10px_30px_rgba(46,125,50,0.06)] border-green-200/25 bg-[#F2F6F0]/90 scale-[0.995]'
+                : 'px-6 py-2 backdrop-blur-3xl border-white/10 bg-white/[0.12] shadow-[0_6px_24px_rgba(0,0,0,0.08)]'
           }`}
         >
           <div className="flex items-center justify-between gap-5">
 
             {/* Left Side: Logo & Name */}
             <a
-              href="#home"
+              href="/"
               className="flex items-center gap-2.5 group transition-transform duration-300 active:scale-95 shrink-0"
-              onClick={() => setActiveItem('Home')}
+              onClick={handleLogoClick}
             >
               {/* Premium custom SVG Eco Logo */}
               <div className="relative w-8.5 h-8.5 flex items-center justify-center rounded-lg bg-forest text-white transition-all duration-500 group-hover:scale-105 group-hover:rotate-6">
@@ -141,12 +317,16 @@ export default function Navbar({
               </div>
               <div className="flex flex-col items-start leading-tight">
                 <span className={`font-display font-bold text-sm tracking-tight transition-colors duration-300 ${
-                  isScrolled ? 'text-charcoal group-hover:text-forest' : 'text-white group-hover:text-[#8BC34A]'
+                  theme === 'dark'
+                    ? 'text-white group-hover:text-mint'
+                    : isScrolled ? 'text-charcoal group-hover:text-forest' : 'text-white group-hover:text-[#8BC34A]'
                 }`}>
                   Maa Shanti
                 </span>
                 <span className={`font-sans font-bold text-[8px] uppercase tracking-[0.18em] transition-colors duration-300 ${
-                  isScrolled ? 'text-eco-gray' : 'text-white/60'
+                  theme === 'dark'
+                    ? 'text-white/60'
+                    : isScrolled ? 'text-eco-gray' : 'text-white/60'
                 }`}>
                   Green Earth
                 </span>
@@ -155,16 +335,20 @@ export default function Navbar({
 
             {/* Center Navigation: Desktop Menu */}
             <div className={`hidden lg:flex items-center gap-1 relative py-0.5 px-1 rounded-full border nav-transition ${
-              isScrolled 
-                ? 'bg-beige/35 border-beige/45' 
-                : 'bg-white/5 border-white/10 backdrop-blur-md'
+              theme === 'dark'
+                ? isScrolled ? 'bg-white/[0.04] border-white/5 shadow-sm' : 'bg-white/5 border-white/10 backdrop-blur-md'
+                : isScrolled 
+                  ? 'bg-green-50/50 border-green-100/60' 
+                  : 'bg-white/5 border-white/10 backdrop-blur-md'
             }`}>
               {/* Sliding Active Pill Background */}
               <div
                 className={`absolute rounded-full shadow-sm border h-8 nav-transition z-0 ${
-                  isScrolled 
-                    ? 'bg-forest/10 border-forest/20' 
-                    : 'bg-white/15 border-white/20'
+                  theme === 'dark'
+                    ? 'bg-forest/20 border-forest/30 shadow-[0_0_15px_rgba(46,125,50,0.15)]'
+                    : isScrolled 
+                      ? 'bg-forest/10 border-forest/20' 
+                      : 'bg-white/15 border-white/20'
                 }`}
                 style={{
                   transform: `translateX(${pillStyle.left}px)`,
@@ -182,15 +366,19 @@ export default function Navbar({
                   ref={el => itemRefs.current[idx] = el}
                   href={item.href}
                   className={`relative z-10 px-4.5 py-1.5 rounded-full text-[12.5px] font-semibold tracking-wide transition-all duration-300 min-h-[36px] flex items-center justify-center ${
-                    isScrolled
+                    theme === 'dark'
                       ? activeItem === item.name
-                        ? 'text-forest font-bold'
-                        : 'text-eco-gray hover:text-forest'
-                      : activeItem === item.name
-                        ? 'text-white font-bold'
+                        ? 'text-mint font-bold'
                         : 'text-white/80 hover:text-white'
+                      : isScrolled
+                        ? activeItem === item.name
+                          ? 'text-forest font-bold'
+                          : 'text-eco-gray hover:text-forest'
+                        : activeItem === item.name
+                          ? 'text-white font-bold'
+                          : 'text-white/80 hover:text-white'
                   }`}
-                  onClick={() => setActiveItem(item.name)}
+                  onClick={(e) => handleNavLinkClick(e, item)}
                   onMouseEnter={() => setHoveredIndex(idx)}
                   onMouseLeave={() => setHoveredIndex(null)}
                 >
@@ -204,9 +392,11 @@ export default function Navbar({
               {/* Search Toggle */}
               <button
                 className={`w-8.5 h-8.5 flex items-center justify-center rounded-full transition-all duration-300 active:scale-95 ${
-                  isScrolled
-                    ? 'text-eco-gray hover:bg-beige/40 hover:text-forest'
-                    : 'text-white/80 hover:bg-white/10 hover:text-white'
+                  theme === 'dark'
+                    ? 'text-white/80 hover:bg-white/10 hover:text-white'
+                    : isScrolled
+                      ? 'text-eco-gray hover:bg-beige/40 hover:text-forest'
+                      : 'text-white/80 hover:bg-white/10 hover:text-white'
                 }`}
                 onClick={() => setIsSearchOpen(true)}
                 aria-label="Search Catalog"
@@ -219,9 +409,11 @@ export default function Navbar({
               {/* Cart Toggle */}
               <button
                 className={`w-8.5 h-8.5 flex items-center justify-center rounded-full transition-all duration-300 relative active:scale-95 ${
-                  isScrolled
-                    ? 'text-eco-gray hover:bg-beige/40 hover:text-forest'
-                    : 'text-white/80 hover:bg-white/10 hover:text-white'
+                  theme === 'dark'
+                    ? 'text-white/80 hover:bg-white/10 hover:text-white'
+                    : isScrolled
+                      ? 'text-eco-gray hover:bg-beige/40 hover:text-forest'
+                      : 'text-white/80 hover:bg-white/10 hover:text-white'
                 }`}
                 onClick={() => setIsCartOpen(true)}
                 aria-label="Cart"
@@ -238,9 +430,11 @@ export default function Navbar({
 
               {/* Login Button */}
               <button className={`px-4 py-1.5 rounded-full text-[12.5px] font-semibold transition-all duration-300 active:scale-95 ${
-                isScrolled
-                  ? 'text-eco-gray hover:text-forest hover:bg-beige/35'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
+                theme === 'dark'
+                  ? 'text-white/80 hover:text-white hover:bg-white/10'
+                  : isScrolled
+                    ? 'text-eco-gray hover:text-forest hover:bg-beige/35'
+                    : 'text-white/80 hover:text-white hover:bg-white/10'
               }`}>
                 Login
               </button>
@@ -264,7 +458,7 @@ export default function Navbar({
             <div className="flex items-center gap-2 shrink-0 lg:hidden">
               <button
                 className={`w-8.5 h-8.5 flex items-center justify-center rounded-full active:bg-beige/40 transition-colors ${
-                  isScrolled ? 'text-eco-gray' : 'text-white'
+                  theme === 'dark' ? 'text-white' : isScrolled ? 'text-eco-gray' : 'text-white'
                 }`}
                 onClick={() => setIsSearchOpen(true)}
                 aria-label="Search"
@@ -276,7 +470,7 @@ export default function Navbar({
 
               <button
                 className={`w-8.5 h-8.5 flex items-center justify-center rounded-full relative active:bg-beige/40 transition-colors ${
-                  isScrolled ? 'text-eco-gray' : 'text-white'
+                  theme === 'dark' ? 'text-white' : isScrolled ? 'text-eco-gray' : 'text-white'
                 }`}
                 onClick={() => setIsCartOpen(true)}
                 aria-label="Cart"
@@ -294,7 +488,7 @@ export default function Navbar({
               {/* Hamburger Button */}
               <button
                 className={`w-8.5 h-8.5 flex flex-col justify-center items-center rounded-full active:bg-beige/40 transition-colors z-50 ${
-                  isScrolled ? 'text-eco-gray' : 'text-white'
+                  theme === 'dark' ? 'text-white' : isScrolled ? 'text-eco-gray' : 'text-white'
                 }`}
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                 aria-label="Menu"
@@ -560,18 +754,25 @@ export default function Navbar({
 
       {/* MOBILE FULL DRAWER NAVIGATION */}
       <div
-        className={`fixed inset-y-0 left-0 w-[80vw] max-w-sm bg-white z-50 shadow-2xl nav-transition flex flex-col lg:hidden ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
-          }`}
+        className={`fixed inset-y-0 left-0 w-[80vw] max-w-sm z-50 shadow-2xl nav-transition flex flex-col lg:hidden ${
+          theme === 'dark'
+            ? 'bg-[#020402] border-r border-white/5 text-white'
+            : 'bg-[#F2F6F0] border-r border-green-150 text-charcoal'
+        } ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        <div className="p-6 border-b border-beige flex items-center justify-between bg-beige/10">
+        <div className={`p-6 border-b flex items-center justify-between ${
+          theme === 'dark' ? 'border-white/5 bg-white/[0.02]' : 'border-green-150 bg-green-50/30'
+        }`}>
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-forest text-white flex items-center justify-center font-bold text-sm">
               🌱
             </div>
-            <span className="font-display font-bold text-sm text-charcoal">Maa Shanti</span>
+            <span className={`font-display font-bold text-sm ${theme === 'dark' ? 'text-white' : 'text-charcoal'}`}>Maa Shanti</span>
           </div>
           <button
-            className="w-8 h-8 rounded-full bg-beige flex items-center justify-center hover:bg-beige-dark"
+            className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
+              theme === 'dark' ? 'bg-white/5 hover:bg-white/10 text-white' : 'bg-green-100 hover:bg-green-200 text-charcoal'
+            }`}
             onClick={() => setIsMobileMenuOpen(false)}
           >
             ✕
@@ -584,18 +785,20 @@ export default function Navbar({
             <a
               key={item.name}
               href={item.href}
-              className={`text-base font-semibold py-2 px-3 rounded-xl transition-all duration-300 ${activeItem === item.name
-                ? 'bg-mint/10 text-forest'
-                : 'text-eco-gray hover:text-charcoal hover:bg-beige/25'
-                }`}
+              className={`text-base font-semibold py-2 px-3 rounded-xl transition-all duration-300 ${
+                activeItem === item.name
+                  ? theme === 'dark'
+                    ? 'bg-forest/20 text-mint'
+                    : 'bg-mint/10 text-forest'
+                  : theme === 'dark'
+                    ? 'text-white/70 hover:text-white hover:bg-white/5'
+                    : 'text-eco-gray hover:text-charcoal hover:bg-green-100/30'
+              }`}
               style={{
                 animation: isMobileMenuOpen ? `fadeInDown 0.4s cubic-bezier(0.16, 1, 0.3, 1) ${idx * 0.05}s forwards` : 'none',
                 opacity: 0
               }}
-              onClick={() => {
-                setActiveItem(item.name);
-                setIsMobileMenuOpen(false);
-              }}
+              onClick={(e) => handleNavLinkClick(e, item)}
             >
               {item.name}
             </a>
@@ -603,9 +806,13 @@ export default function Navbar({
         </div>
 
         {/* Mobile Sidebar Footer */}
-        <div className="p-6 border-t border-beige space-y-4 bg-beige/10">
+        <div className={`p-6 border-t space-y-4 ${
+          theme === 'dark' ? 'border-white/5 bg-white/[0.02]' : 'border-green-150 bg-green-50/30'
+        }`}>
           <button
-            className="w-full py-3 bg-beige text-charcoal text-xs font-semibold rounded-xl hover:bg-beige-dark"
+            className={`w-full py-3 text-xs font-semibold rounded-xl transition-colors ${
+              theme === 'dark' ? 'bg-white/5 hover:bg-white/10 text-white' : 'bg-green-100 text-charcoal hover:bg-green-200'
+            }`}
             onClick={() => {
               setIsMobileMenuOpen(false);
               alert('Please use desktop for regular profile management.');

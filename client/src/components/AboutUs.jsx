@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import EarthImage from "/src/assets/earth-sustainability.png";
 
 export default function AboutUs() {
@@ -239,6 +240,51 @@ export default function AboutUs() {
             taken major steps to reduce Single use plastic. Group of Scientists are working for making
             Biodegradable polymers
           </p>
+
+          {/* Call to Action: Learn More */}
+          <div className="mt-12 text-center">
+            <Link
+              to="/aboutusdetail"
+              className="
+                inline-flex
+                items-center
+                gap-3
+                px-8
+                py-4
+                rounded-full
+                bg-gradient-to-r
+                from-[#8BC34A]
+                to-[#2E7D32]
+                text-white
+                font-semibold
+                text-base
+                md:text-lg
+                shadow-[0_4px_20px_rgba(139,195,74,0.3)]
+                hover:shadow-[0_6px_25px_rgba(139,195,74,0.5)]
+                hover:scale-105
+                transition-all
+                duration-300
+                group
+              "
+            >
+              <span>Know More About Us in Detail</span>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                strokeWidth={2.5}
+                stroke="currentColor"
+                className="w-5 h-5 group-hover:translate-x-1 transition-transform duration-300"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"
+                />
+              </svg>
+            </Link>
+          </div>
+
         </div>
 
       </div>
